@@ -174,17 +174,12 @@
     return `<main class="page tasks-page">
       <div class="page-head">
         <h1 class="title">タスク</h1>
-        <div class="toolbar compact">
-          <button class="button dim" id="enableNotifications">通知</button>
-          <button class="button dim" id="exportData">バックアップ</button>
-          <label class="button dim file-button">復元<input id="importData" type="file" accept="application/json"></label>
-        </div>
       </div>
-      <section class="stats">
+      <section class="stats task-stats">
         <div class="stat"><b>${total}</b><span>合計</span></div>
         <div class="stat"><b>${total - done}</b><span>未完了</span></div>
         <div class="stat"><b>${done}</b><span>完了</span></div>
-        <div class="stat"><b class="${overdue ? 'red' : ''}">${overdue}</b><span>期限超過</span></div>
+        <div class="stat"><b class="${overdue ? 'red' : ''}">${overdue}</b><span>期限切れ</span></div>
       </section>
       <p class="task-notice" role="status" ${taskNotice ? '' : 'hidden'}>${esc(taskNotice)}</p>
       <form class="toolbar" id="taskForm">
@@ -195,15 +190,25 @@
         <button class="button" type="submit">追加</button>
       </form>
       <p class="tool-hint">繰り返すタスクは、次回日に同じタスクが未完了へ戻ります。</p>
-      <div class="toolbar">
+      <div class="toolbar task-search">
         <input class="input" id="search" value="${esc(query)}" placeholder="タスク・メモを検索" aria-label="タスクを検索">
         <select class="select" id="sort" aria-label="並び順">${[['created','追加順'],['due','期限順'],['priority','優先度順'],['name','名前順']].map(([value,label]) => `<option value="${value}" ${taskSort === value ? 'selected' : ''}>${label}</option>`).join('')}</select>
         <button type="button" class="ghost" id="resetTaskFilters">検索・絞り込みを解除</button>
       </div>
       <div class="filters">
-        ${[['all','すべて'],['open','未完了'],['done','完了'],['overdue','期限超過'],['repeat','繰り返し']].map(item => `<button class="filter ${filter === item[0] ? 'active' : ''}" data-filter="${item[0]}">${item[1]}</button>`).join('')}
+        ${[['all','すべて'],['open','未完了'],['done','完了'],['overdue','期限切れ'],['repeat','繰り返し']].map(item => `<button class="filter ${filter === item[0] ? 'active' : ''}" data-filter="${item[0]}">${item[1]}</button>`).join('')}
       </div>
       <section class="panel task-panel" id="taskList"></section>
+      <!-- たまにしか使わない操作は一覧の下にまとめ、何が起きるかを一文で添える -->
+      <section class="panel task-extras" aria-labelledby="taskExtrasTitle">
+        <h3 id="taskExtrasTitle">通知とバックアップ</h3>
+        <div class="toolbar compact">
+          <button class="button dim" id="enableNotifications">通知を許可</button>
+          <button class="button dim" id="exportData">バックアップを保存</button>
+          <label class="button dim file-button">バックアップから復元<input id="importData" type="file" accept="application/json"></label>
+        </div>
+        <p class="tool-hint">通知を許可すると、タスクの「通知日時」にお知らせします。バックアップはこの端末のデータ（タスク・予定・メモ・ブックマークなど）をファイルに保存し、「復元」で読み込むと今のデータと置き換わります。</p>
+      </section>
     </main>`;
   };
 
@@ -223,14 +228,32 @@
       new Date(b.created) - new Date(a.created));
   };
 
+  // 期限の日付を短く書く。今年なら「12/11」、別の年なら「2027/1/5」のように年を付けて誤解を防ぐ。
+  const dueDateText = key => {
+    const [year, month, day] = key.split('-').map(Number);
+    return year === Number(todayKey().slice(0, 4)) ? `${month}/${day}` : `${year}/${month}/${day}`;
+  };
+  // 期限の表示はホーム画面と同じ書き方（期限切れ／今日まで／期限 M/D）にそろえる。
+  const dueLabel = task => {
+    if (!task.due) return '';
+    const today = todayKey();
+    if (!task.done && task.due < today) return `<span class="red">期限切れ ${esc(dueDateText(task.due))}</span>`;
+    if (!task.done && task.due === today) return '<span class="due-today">今日まで</span>';
+    return `<span>期限 ${esc(dueDateText(task.due))}</span>`;
+  };
+  // 0件のときは「まだ1件も無い」のか「絞り込みで0件になった」のかで、次にやることが違うので文を分ける。
+  const emptyTasksMessage = () => data.tasks.length
+    ? '<div class="empty">条件に一致するタスクはありません<small>「検索・絞り込みを解除」ですべてのタスクを表示できます</small></div>'
+    : '<div class="empty">まだタスクがありません<small>上の「新しいタスク」欄に入力して「追加」を押してください</small></div>';
+
   drawTasks = function () {
     const list = document.querySelector('#taskList');
     const tasks = getTasks();
     list.innerHTML = tasks.length ? tasks.map(task => {
       const subDone = task.subtasks.filter(sub => sub.done).length;
       const meta = [
-        `<span class="tag">● ${task.priority === 'high' ? '高' : task.priority === 'medium' ? '中' : '低'}</span>`,
-        task.due ? `<span class="${!task.done && task.due < todayKey() ? 'red' : ''}">${task.due}${!task.done && task.due < todayKey() ? ' · 期限超過' : ''}</span>` : '',
+        `<span class="tag">優先度 ${task.priority === 'high' ? '高' : task.priority === 'medium' ? '中' : '低'}</span>`,
+        dueLabel(task),
         task.repeat !== 'none' ? `<span>↻ ${repeatLabel[task.repeat]}</span>` : '',
         task.subtasks.length ? `<span>☑ ${subDone}/${task.subtasks.length}</span>` : '',
         task.reminderAt ? '<span>通知あり</span>' : '',
@@ -242,7 +265,10 @@
         <div><div class="task-title">${esc(task.title)}</div><div class="meta">${meta}</div></div>
         <div class="task-actions">${task.done ? '' : `<button type="button" data-focus-task="${esc(task.id)}" aria-label="${esc(task.title)}に集中する">集中</button>`}<button type="button" data-edit="${esc(task.id)}" aria-label="${esc(task.title)}を編集">編集</button></div>
       </article>`;
-    }).join('') : '<div class="empty">条件に一致するタスクはありません</div>';
+    }).join('') : emptyTasksMessage();
+    // 「解除」は検索や絞り込みを使っているときだけ出す（使っていないときは押しても何も起きないため）。
+    const reset = document.querySelector('#resetTaskFilters');
+    if (reset) reset.hidden = !(query.trim() || filter !== 'all');
 
     document.querySelectorAll('[data-toggle]').forEach(input => input.onchange = () => {
       const task = data.tasks.find(item => String(item.id) === input.dataset.toggle);

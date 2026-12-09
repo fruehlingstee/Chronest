@@ -203,10 +203,15 @@ function showUndoToast() {
   const root = $('#toastRoot');
   if (!root) return;
   if (typeof clearTimeout === 'function') clearTimeout(undoTimer);
+  // 通知が出ている間はページ下に余白を足し、通知の裏に隠れた項目もスクロールで見られるようにする。
+  document.body?.classList?.toggle('has-toast', Boolean(undoState));
   if (!undoState) { root.innerHTML = ''; return; }
-  root.innerHTML = `<div class="toast" role="status"><span>${esc(undoState.message)}</span><button class="button dim" id="undoButton" type="button">元に戻す</button></div>`;
+  root.innerHTML = `<div class="toast" role="status"><span>${esc(undoState.message)}</span><button class="button dim" id="undoButton" type="button">元に戻す</button><button class="toast-close" id="undoClose" type="button" aria-label="この通知を閉じる">×</button></div>`;
   const button = $('#undoButton');
   if (button) button.onclick = undoLastAction;
+  // 8秒待たずに、すぐ閉じられるようにする（閉じても元に戻す以外の変更は何も起きない）。
+  const close = $('#undoClose');
+  if (close) close.onclick = () => { undoState = null; showUndoToast(); };
   if (typeof setTimeout === 'function') undoTimer = setTimeout(() => { undoState = null; showUndoToast(); }, UNDO_SECONDS * 1000);
 }
 function undoLastAction() {
