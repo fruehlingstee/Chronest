@@ -171,3 +171,24 @@ test('「@場所」を予定の場所として読み取り、検索では場所�
   assert.equal(plain(insights.searchAll(source, '本社')).events.length, 1);
   assert.equal(plain(insights.searchAll(source, '印刷')).events.length, 1);
 });
+
+test('バックアップのお知らせは、使い始めの猶予と「あとで」を守り、14日たったら出す', () => {
+  const insights = load();
+  const check = (record, today, hasData = true) => plain(insights.backupReminder(record, today, hasData));
+  assert.equal(check(null, '2026-12-09', false).due, false, 'データが無ければ知らせない');
+  assert.equal(check(null, '2026-12-09', false).record, null, 'データが無ければ記録も作らない');
+  const first = check(null, '2026-12-09');
+  assert.equal(first.due, false, '使い始めた日は知らせない');
+  assert.deepEqual(first.record, { lastBackup: '', snoozeUntil: '2026-12-23' }, '14日の猶予を記録する');
+  assert.equal(check(first.record, '2026-12-22').due, false, '猶予の間は知らせない');
+  assert.equal(check(first.record, '2026-12-23').due, true, '猶予が過ぎてもバックアップが無ければ知らせる');
+  assert.equal(check({ lastBackup: '2026-12-01', snoozeUntil: '' }, '2026-12-14').due, false, '13日なら知らせない');
+  const late = check({ lastBackup: '2026-12-01', snoozeUntil: '' }, '2026-12-15');
+  assert.equal(late.due, true, '14日たったら知らせる');
+  assert.equal(late.days, 14);
+  const snoozed = plain(insights.backupSnoozed({ lastBackup: '2026-12-01', snoozeUntil: '' }, '2026-12-15'));
+  assert.deepEqual(snoozed, { lastBackup: '2026-12-01', snoozeUntil: '2026-12-22' }, '「あとで」は7日後まで');
+  assert.equal(check(snoozed, '2026-12-21').due, false, '「あとで」の間は知らせない');
+  assert.equal(check(snoozed, '2026-12-22').due, true);
+  assert.equal(check({ lastBackup: '2026-02-30', snoozeUntil: 'x' }, '2026-12-09').record.snoozeUntil, '2026-12-23', '壊れた記録は無いものとして扱う');
+});

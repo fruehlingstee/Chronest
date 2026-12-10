@@ -70,6 +70,9 @@ async function main() {
     await phone.close();
 
     await page.locator('nav [data-page="calendar"]').click();
+    // 予定の追加フォームは畳まれているので、「＋ 予定を追加」で開いてから入力する。
+    assert.equal(await page.locator('#eventAdd').evaluate(element => element.open), false, '最初は畳んでおく');
+    await page.locator('#eventAdd > summary').click();
     await page.locator('#eventDate').fill('2028-02-29');
     await page.locator('#eventDate').dispatchEvent('change');
     await page.locator('#eventTime').fill('09:30');

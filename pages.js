@@ -51,6 +51,7 @@
     const dueLabel = task => !task.due ? '' : task.due < today ? `<span class="red">期限切れ ${esc(shortDate(task.due))}</span>` : task.due === today ? '<span class="due-today">今日まで</span>' : `<span>期限 ${esc(shortDate(task.due))}</span>`;
     return `<main class="page dashboard">
       <div class="page-head dashboard-head"><div><p class="kicker">TODAY</p><h1 class="title">${esc(jp(now))}</h1></div></div>
+      ${backupReminderMarkup()}
       <section class="panel quick-panel">
         <form class="quick-add" id="quickAddForm"><input class="input" id="quickAddInput" maxlength="200" autocomplete="off" aria-label="タスクや予定を文章で追加" aria-describedby="quickAddPreview" placeholder="タスクや予定を文章で追加" value="${esc(quickText)}"><button class="button" type="submit">追加</button></form>
         <p class="quick-preview" id="quickAddPreview" aria-live="polite">${esc(preview)}</p>
@@ -112,7 +113,23 @@
     return true;
   }
 
+  // バックアップのお知らせ。しばらく保存していないときだけ、ホーム画面の上に出す。
+  function backupReminderMarkup() {
+    const state = globalThis.chronestBackup?.state();
+    if (!state?.due) return '';
+    const since = state.last ? `前回の保存から${state.days}日たちました。` : 'まだ一度もバックアップを保存していません。';
+    return `<section class="panel backup-reminder" aria-labelledby="backupReminderTitle">
+        <div><h2 id="backupReminderTitle">バックアップをおすすめします</h2>
+        <p>${esc(since)}データはこの端末のブラウザの中にだけあるため、ファイルに保存しておくと、端末の故障や買い替えのときも安心です。</p></div>
+        <div class="toolbar compact"><button type="button" class="button" id="backupNow">今すぐ保存</button><button type="button" class="button dim" id="backupLater">あとで</button></div>
+      </section>`;
+  }
+
   function bindDashboard() {
+    const backupNow = document.querySelector('#backupNow');
+    if (backupNow) backupNow.onclick = () => globalThis.chronestBackup.save();
+    const backupLater = document.querySelector('#backupLater');
+    if (backupLater) backupLater.onclick = () => globalThis.chronestBackup.snooze();
     const form = document.querySelector('#quickAddForm');
     const input = document.querySelector('#quickAddInput');
     if (!form || !input) return;

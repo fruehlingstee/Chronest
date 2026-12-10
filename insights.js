@@ -294,3 +294,26 @@ function timelineLayout(events, tasks, key) {
   const due = (tasks || []).filter(task => !task.done && task.due === key);
   return { allDay, timed, tasks: due };
 }
+
+// ---- バックアップのお知らせ ----
+// データはこの端末のブラウザの中にしか無いため、しばらくバックアップしていなければホーム画面で知らせる。
+// record は端末ごとに保存する { lastBackup: 最後に保存した日, snoozeUntil: この日まで知らせない }。
+const BACKUP_REMIND_DAYS = 14, BACKUP_SNOOZE_DAYS = 7;
+
+// 戻り値: due=知らせるか / last=最後に保存した日 / days=その日から何日たったか /
+// record=保存し直すべき新しい record（変更が無ければ null）。
+function backupReminder(record, today, hasData) {
+  const last = scheduleIsKey(record?.lastBackup) ? record.lastBackup : '';
+  const snooze = scheduleIsKey(record?.snoozeUntil) ? record.snoozeUntil : '';
+  const days = last ? scheduleDayDiff(last, today) : null;
+  if (!hasData) return { due: false, last, days, record: null };
+  // まだ一度も記録が無い（使い始めた）ときは、すぐには知らせず猶予を置く。
+  if (!last && !snooze) return { due: false, last, days, record: { lastBackup: '', snoozeUntil: scheduleAddDays(today, BACKUP_REMIND_DAYS) } };
+  const due = (!last || days >= BACKUP_REMIND_DAYS) && (!snooze || today >= snooze);
+  return { due, last, days, record: null };
+}
+
+// 「あとで」を押したとき: 最後に保存した日はそのままで、BACKUP_SNOOZE_DAYS 日は知らせない。
+function backupSnoozed(record, today) {
+  return { lastBackup: scheduleIsKey(record?.lastBackup) ? record.lastBackup : '', snoozeUntil: scheduleAddDays(today, BACKUP_SNOOZE_DAYS) };
+}

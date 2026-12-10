@@ -208,6 +208,7 @@
           <label class="button dim file-button">バックアップから復元<input id="importData" type="file" accept="application/json"></label>
         </div>
         <p class="tool-hint">通知を許可すると、タスクの「通知日時」にお知らせします。バックアップはこの端末のデータ（タスク・予定・メモ・ブックマークなど）をファイルに保存し、「復元」で読み込むと今のデータと置き換わります。</p>
+        <p class="tool-hint backup-last">${esc(lastBackupText())}</p>
       </section>
     </main>`;
   };
@@ -396,6 +397,8 @@
   let eventDraft = { date: selectedDay, endDate: selectedDay, time: '', endTime: '', title: '', ...emptyEventOptions() };
   let eventDraftStart = selectedDay;
   let eventOptionsOpen = false;
+  // 予定の追加フォームは、ふだんは畳んでカレンダーを上に見せる。自分で開いたら、描き直しても開いたままにする。
+  let eventFormOpen = false;
   let calendarNotice = '';
 
   function parseCalendarDate(value) {
@@ -696,6 +699,8 @@
     ].filter(Boolean).join('・');
     return `<main class="page calendar-page">
       <div class="page-head"><h1 class="title" aria-live="polite">${year}年 ${currentMonth + 1}月</h1><div class="calendar-navigation"><button class="ghost" id="prevMonth" aria-label="前の月" ${year === 1 && currentMonth === 0 ? 'disabled' : ''}>←</button><button class="ghost" id="todayMonth">今日</button><button class="ghost" id="nextMonth" aria-label="次の月" ${year === 9999 && currentMonth === 11 ? 'disabled' : ''}>→</button></div></div>
+      <details class="calendar-add" id="eventAdd" ${eventFormOpen || eventDraft.title.trim() || optionSummary ? 'open' : ''}>
+        <summary class="button calendar-add-toggle"><span class="when-closed">＋ 予定を追加</span><span class="when-open">− 入力欄を閉じる</span></summary>
       <form class="toolbar calendar-form" id="eventForm">
         <div class="field"><label for="eventDate">開始日</label><input class="select" id="eventDate" type="date" min="0001-01-01" max="9999-12-31" value="${esc(eventDraft.date)}" required></div>
         <div class="field"><label for="eventEndDate">終了日（空欄は同日）</label><input class="select" id="eventEndDate" type="date" min="${esc(eventDraft.date)}" max="9999-12-31" value="${esc(eventDraft.endDate)}"></div>
@@ -716,8 +721,9 @@
           <p class="calendar-options-hint">通知はChronestを開いている間に届きます。終日の予定は当日9:00を基準にします。</p>
         </details>
       </form>
-      <p class="task-notice calendar-notice" role="status" ${calendarNotice ? '' : 'hidden'}>${esc(calendarNotice)}</p>
       <p class="calendar-period-hint">開始日〜終了日をまとめて登録。日付を選ぶと下に予定を表示します。時刻は開始日のみに適用されます。</p>
+      </details>
+      <p class="task-notice calendar-notice" role="status" ${calendarNotice ? '' : 'hidden'}>${esc(calendarNotice)}</p>
       <section class="panel calendar-panel" aria-label="${year}年${currentMonth + 1}月のカレンダー"><div class="calendar">${cells.join('')}</div></section>
       <section class="panel calendar-agenda" aria-labelledby="selectedDayHeading"><h3 class="calendar-selection-heading" id="selectedDayHeading">${esc(selectedDay)} の予定 <span>${selectedEvents.length + selectedTasks.length}件</span></h3>
         ${selectedEvents.map(item => `<div class="agenda-row"><time>${esc(timeLabel(item, selectedDay))}</time><span class="agenda-event-copy">${titleWithSwatch(item)}${details(item)}${extras(item.event)}</span>${editButton(item)}</div>`).join('')}
@@ -730,6 +736,31 @@
     </main>`;
   };
 
+  // ---- バックアップの記録（最後に保存した日・「あとで」の期限）----
+  // 端末ごとの小さな設定として保存する。保存できない環境でも、バックアップ自体は動くようにする。
+  const BACKUP_RECORD_KEY = 'dayflow-backup-reminder';
+  function readBackupRecord() {
+    try { return JSON.parse(localStorage.getItem(BACKUP_RECORD_KEY) || 'null'); } catch (_) { return null; }
+  }
+  function writeBackupRecord(record) {
+    try { localStorage.setItem(BACKUP_RECORD_KEY, JSON.stringify(record)); } catch (_) { /* 記録できなくても続ける */ }
+  }
+  const hasAnyData = () => data.tasks.length + data.events.length + data.notes.length + (data.bookmarks?.length || 0) > 0;
+  // 判定の計算は insights.js にある。読み込み途中でまだ無いときは「知らせない」として扱う。
+  function backupState() {
+    if (typeof backupReminder !== 'function') return { due: false, last: '', days: null };
+    const state = backupReminder(readBackupRecord(), todayKey(), hasAnyData());
+    if (state.record) writeBackupRecord(state.record);
+    return state;
+  }
+  function lastBackupText() {
+    const record = readBackupRecord();
+    const last = typeof record?.lastBackup === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(record.lastBackup) ? record.lastBackup : '';
+    if (!last) return 'この端末では、まだバックアップを保存していません。';
+    const days = typeof scheduleDayDiff === 'function' ? scheduleDayDiff(last, todayKey()) : null;
+    return `前回のバックアップ: ${dueDateText(last)}${days === 0 ? '（今日）' : days > 0 ? `（${days}日前）` : ''}`;
+  }
+
   function exportData() {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const anchor = document.createElement('a');
@@ -737,7 +768,19 @@
     anchor.download = `chronest-${todayKey()}.json`;
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(anchor.href), 1000);
+    // 保存した日を記録し、お知らせの「あとで」も解除する。
+    writeBackupRecord({ lastBackup: todayKey(), snoozeUntil: '' });
+    render();
   }
+  // ホーム画面（pages.js）からお知らせの表示・保存・「あとで」を使えるようにする。
+  globalThis.chronestBackup = {
+    state: backupState,
+    save: exportData,
+    snooze() {
+      if (typeof backupSnoozed === 'function') writeBackupRecord(backupSnoozed(readBackupRecord(), todayKey()));
+      render();
+    }
+  };
 
   function importData(file) {
     const reader = new FileReader();
@@ -897,6 +940,17 @@
       };
       const options = document.querySelector('#eventOptions');
       options.ontoggle = () => { eventOptionsOpen = Boolean(options.open); };
+      const addPanel = document.querySelector('#eventAdd');
+      // 開いたら、いちばん使うタイトル欄にすぐ入力できるようにする。
+      // ただし利用者が見出しを押したときだけ（描き直しで最初から開いているときに、入力位置を勝手に動かさない）。
+      let openedByUser = false;
+      const addToggle = document.querySelector('#eventAdd > summary');
+      if (addToggle) addToggle.onclick = () => { openedByUser = true; };
+      if (addPanel) addPanel.ontoggle = () => {
+        eventFormOpen = Boolean(addPanel.open);
+        if (eventFormOpen && openedByUser) fields.title.focus();
+        openedByUser = false;
+      };
       fields.date.oninput = () => {
         fields.date.setCustomValidity('');
         if (parseCalendarDate(fields.date.value)) {

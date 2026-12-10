@@ -260,3 +260,82 @@ body.has-toast .app{padding-bottom:120px}
   .tasks-page .filters{flex-wrap:nowrap;gap:3px}
   .tasks-page .filter{flex:1 1 0;min-width:0;padding:8px 2px;font-size:12px;white-space:nowrap}
 }
+
+/* バックアップのお知らせ（ホーム画面） */
+.backup-reminder{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:14px;border-color:var(--amber)}
+.backup-reminder h2{margin:0 0 6px;font-size:16px}
+.backup-reminder p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+.backup-reminder .toolbar{flex-wrap:nowrap;flex-shrink:0}
+@media(max-width:720px){.backup-reminder{flex-direction:column;align-items:stretch}}
+
+/* カレンダー：予定の追加フォームは「＋ 予定を追加」で開く */
+.calendar-add{margin:0 0 14px}
+.calendar-add>summary{display:inline-flex;align-items:center;list-style:none;user-select:none}
+.calendar-add>summary::-webkit-details-marker{display:none}
+.calendar-add[open]>summary{margin-bottom:12px;background:var(--panel2);color:var(--text);border-color:var(--control-border)}
+.calendar-add .when-open,.calendar-add[open] .when-closed{display:none}
+.calendar-add[open] .when-open{display:inline}
+
+/* ===== 明るいテーマ =====
+   端末（OS・ブラウザ）の表示設定が「ライト」のときだけ使う配色。
+   色の変数を明るい値に置き換え、暗い色を直接書いている部分だけを個別に上書きする。
+   文字色は白い背景でもコントラスト比 4.5 以上（読みやすさの目安）になる濃さにしている。 */
+@media (prefers-color-scheme: light){
+  :root{color-scheme:light;--bg:#f5f7f5;--panel:#ffffff;--panel2:#eaf0ec;--line:#c9d3cd;--control-border:#7d8f84;--text:#16201b;--muted:#4f5e55;--green:#1d7a46;--blue:#1a5fb4;--amber:#8a5300;--red:#b42318}
+  input[type=date],input[type=time],input[type=datetime-local]{color-scheme:light}
+  .noise{opacity:.02}
+  /* 操作部品 */
+  .nav button.active,.filter.active{background:#e8f5ed}
+  .card:hover,.tool-tabs button:hover,.calc-keypad button:hover{border-color:#8fa197}
+  .input,.select,textarea{background:#fff}
+  .button,.calc-keypad .equals{color:#fff}
+  .button.dim{color:var(--text)}
+  .modal-bg{background:rgba(20,30,25,.45)}
+  .toast{box-shadow:0 10px 30px rgba(0,0,0,.15)}
+  .note{background:#fff}.note.pinned{border-color:#5f9b76}
+  /* お知らせ・案内の枠 */
+  .install-banner{border-bottom-color:#b9d8c4;background:linear-gradient(110deg,#e3f3e8,#f1f7f3)}
+  .install-icon{border-color:#b9d8c4}
+  .install-copy p,.install-dismiss{color:var(--muted)}
+  .install-dismiss:hover{background:#d6eadd}
+  .task-notice,.privacy-badge,.local-note,.tool-status.visible,.conversion-result{border-color:#b9d8c4;background:#e8f5ec}
+  #storageNotice{border-color:#d9b979;background:#fff6e3}
+  .tool-status.visible.error{border-color:#e3a6a0;background:#fdecea}
+  /* ツール */
+  .tools-page{--tool-surface:#f1f4f2}
+  .tool-pane{background:#fff}
+  .tool-tabs button.active,.bookmark-icon{background:#e3f1e8}
+  .bookmark-tags span{background:#edf0ee;color:var(--muted)}
+  .calc-keypad button{background:#f4f6f5}.calc-keypad button:hover{background:#e9eeeb}
+  .calc-history button:hover{background:#edf1ee}
+  .swap-button{background:#fff}
+  .qr-stage{border-color:var(--line);background:#f7f9f8}
+  .view-toggle button.active{background:#e6ece8}
+  .summary-chip.same{background:#edf0ee;color:var(--muted)}
+  .summary-chip.add{background:#dff3e6;color:#1d6b3e}
+  .summary-chip.remove{background:#fde4e4;color:#a3231a}
+  .diff-table{background:#fff}.diff-header{background:#f1f4f2}
+  .diff-cell,.diff-unified-line{border-bottom-color:#e6ebe8}
+  .diff-cell code,.diff-unified-line code{color:#26302a}
+  .line-number{color:#6b7a71;border-right-color:#e1e6e3}
+  .diff-cell.add,.diff-unified-line.add{background:#e6f6ec}.diff-cell.add code{color:#14532d}
+  .diff-cell.remove,.diff-unified-line.remove{background:#fdecec}.diff-cell.remove code{color:#8f1d1d}
+  .diff-cell.blank{background:#f4f6f5;background-image:linear-gradient(135deg,transparent 45%,#e7ebe9 45%,#e7ebe9 55%,transparent 55%)}
+  /* カレンダー・予定の色分け（淡い背景＋濃い文字） */
+  .day.today{background:#e4f4ea}
+  .event{border-color:#3d7fc4;background:#e3effc;color:#123a63}
+  .event-color-blue{--event-accent:#3d7fc4;--event-bg:#e3effc;--event-text:#123a63}
+  .event-color-green{--event-accent:#2f9a6c;--event-bg:#def5ea;--event-text:#0f4a33}
+  .event-color-purple{--event-accent:#7c5cd6;--event-bg:#eee8fd;--event-text:#36246e}
+  .event-color-pink{--event-accent:#d0619a;--event-bg:#fde7f1;--event-text:#6e1f47}
+  .event-color-gray{--event-accent:#7d8794;--event-bg:#eceff2;--event-text:#2c333b}
+  .calendar-event.task-event{border-color:#c08a2e;background:#fdf1dc;color:#6b4300}
+  .timeline-chip{border-color:var(--event-accent,#c08a2e);background:var(--event-bg,#fdf1dc);color:var(--event-text,#6b4300)}
+  .timeline-column.is-today{background-color:rgba(29,122,70,.06)}
+  /* 統計のヒートマップ（濃いほど長く集中） */
+  .heat{background:#e8eeea}.heat-1{background:#bfe5cc}.heat-2{background:#86cfa1}.heat-3{background:#3fa769}.heat-4{background:#1d7a46}
+}
+@media (prefers-color-scheme: light) and (max-width:720px){
+  .calendar-mark{border-left-color:#3d7fc4;background:#e3effc;color:#123a63}
+  .calendar-mark.task-mark{border-left-color:#c08a2e;background:#fdf1dc;color:#6b4300}
+}

@@ -146,7 +146,7 @@ function loadData() {
 }
 
 let data=loadData();
-let page='home',month=new Date(),filter='all',query='',timer=1500,interval=null;
+let page=pageFromUrl(),month=new Date(),filter='all',query='',timer=1500,interval=null;
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function save() {
   try {
@@ -183,7 +183,39 @@ const dayKey=d=>`${String(d.getFullYear()).padStart(4,'0')}-${String(d.getMonth(
 function shell(content){return `<div class="app"><header class="header"><div class="brand"><b>▸</b> Chronest</div><nav class="nav" aria-label="メインナビゲーション">${[['home','HOME'],['tasks','TASKS'],['calendar','CALENDAR'],['notes','NOTES'],['focus','FOCUS'],['stats','STATS'],['tools','TOOLS']].map(x=>`<button class="${page===x[0]?'active':''}" data-page="${x[0]}" ${page===x[0]?'aria-current="page"':''}>${x[1]}</button>`).join('')}</nav><div class="today">${jp(new Date())}</div></header><p id="storageNotice" role="status" ${storageWarning?'':'hidden'}>${esc(storageWarning)}</p>${content}</div>`}
 // 統計ページは pages.js が上書きする。読み込めなかった場合はホームを表示する。
 function stats(){return home()}
-function render(){let c=page==='home'?home():page==='tasks'?tasks():page==='calendar'?calendar():page==='notes'?notes():page==='tools'?toolbox():page==='stats'?stats():focus();$('#app').innerHTML=shell(c);document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;render()});bind()}
+// ---- 画面と URL の同期 ----
+// 今いる画面を URL の末尾（#tasks など）に書いておくと、再読み込みしても同じ画面が開き、
+// ブラウザの「戻る」「進む」で画面を行き来できる。ホームは # を付けない。
+// テスト環境のように location や history が無いときは、何もしない。
+function pageFromUrl(){
+  const pages=['home','tasks','calendar','notes','focus','stats','tools'];
+  const name=typeof location!=='undefined'?decodeURIComponent(location.hash.slice(1)):'';
+  return pages.includes(name)?name:'home';
+}
+let urlPage=null;
+function syncPageToUrl(){
+  if(typeof location==='undefined'||typeof history==='undefined'||!history.pushState)return;
+  if(urlPage===page)return;
+  const url=page==='home'?location.pathname+location.search:'#'+page;
+  // 最初の1回は履歴を増やさずに置き換える（存在しない #名前 で開いたときなど）。2回目以降は履歴に積む。
+  if(urlPage===null||pageFromUrl()===page)history.replaceState(null,'',url);
+  else{history.pushState(null,'',url);window.scrollTo?.(0,0);}
+  urlPage=page;
+}
+if(typeof window!=='undefined'&&typeof window.addEventListener==='function'){
+  window.addEventListener('popstate',()=>{
+    const next=pageFromUrl();
+    if(next===page)return;
+    if($('#modal-root')?.innerHTML)closeModal();
+    page=next;urlPage=next;render();
+  });
+}
+function render(){
+  // 読み込み途中で、開きたい画面の関数がまだ無い（ツールは tools.js で作られる）ときは描かずに待つ。
+  // 後のファイルの読み込みが終わると、もう一度 render() が呼ばれて表示される。
+  // ここでエラーにすると、呼び出し元の残りの処理（通知の確認など）まで止まってしまう。
+  if(page==='tools'&&typeof toolbox!=='function')return;
+  syncPageToUrl();let c=page==='home'?home():page==='tasks'?tasks():page==='calendar'?calendar():page==='notes'?notes():page==='tools'?toolbox():page==='stats'?stats():focus();$('#app').innerHTML=shell(c);document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;render()});bind()}
 function home(){let open=data.tasks.filter(t=>!t.done), today=dayKey(new Date()), events=data.events.filter(e=>eventOccursOn(e,today));return `<main class="page"><div class="page-head"><div><p class="kicker">PERSONAL COMMAND CENTER</p><h1 class="sr-only">HOME</h1></div></div><section class="grid">${[['tasks','01','✓','タスク',open.length+' 件の未完了'],['calendar','02','▦','カレンダー',events.length?'今日の予定 '+events.length+' 件':'予定を追加'],['notes','03','✦','クイックメモ','思いつきを残す'],['focus','04','◷','集中','好きな時間でポモドーロ'],['tools','05','⌘','便利ツール','4つの道具をひとつに']].map(x=>`<button class="card" data-page="${x[0]}"><span class="n">${x[1]}</span><span class="ico">${x[2]}</span><strong>${x[3]}</strong><span>${x[4]}</span></button>`).join('')}</section><section class="two-col" style="margin-top:14px"><div class="panel"><h3>NEXT TASK</h3>${open.slice(0,4).map(t=>`<div class="quick">${esc(t.title)}${t.due?` <span class="tag">· ${t.due}</span>`:''}</div>`).join('')||'<div class="empty">次のタスクはありません</div>'}</div><div class="panel"><h3>TODAY</h3>${events.map(e=>`<div class="quick">${esc(eventTimeLabel(e,today))} · ${esc(e.title)}</div>`).join('')||'<div class="empty">予定はありません</div>'}</div></section></main>`}
 function tasks(){const total=data.tasks.length,done=data.tasks.filter(t=>t.done).length,over=data.tasks.filter(t=>!t.done&&t.due&&t.due<dayKey(new Date())).length;return `<main class="page"><div class="page-head"><div><p class="kicker">01 / TASKS</p><h1 class="title">タスク</h1></div></div><section class="stats"><div class="stat"><b>${total}</b><span>合計</span></div><div class="stat"><b>${total-done}</b><span>未完了</span></div><div class="stat"><b>${done}</b><span>完了</span></div><div class="stat"><b style="color:${over?'var(--red)':'var(--text)'}">${over}</b><span>期限超過</span></div></section><form class="toolbar" id="addTask"><input class="input" id="taskName" required maxlength="120" placeholder="新しいタスクを入力…"><select class="select" id="taskPriority"><option value="high">● 高</option><option value="medium" selected>● 中</option><option value="low">● 低</option></select><input class="select" id="taskDue" type="date"><button class="button">追加</button></form><div class="toolbar"><input class="input" id="search" value="${esc(query)}" placeholder="⌕ タスク・メモを検索"><select class="select" id="sort"><option value="created">追加順</option><option value="due">期限日順</option><option value="priority">優先度順</option><option value="name">名前順</option></select></div><div class="filters">${[['all','すべて'],['open','未完了'],['done','完了済み'],['overdue','期限超過']].map(x=>`<button class="filter ${filter===x[0]?'active':''}" data-filter="${x[0]}">${x[1]}</button>`).join('')}</div><section class="panel" style="border-top:0;border-radius:0 0 6px 6px" id="taskList"></section></main>`}
 function getTasks(){let a=data.tasks.filter(t=>(filter==='all'||filter==='open'&&!t.done||filter==='done'&&t.done||filter==='overdue'&&!t.done&&t.due&&t.due<dayKey(new Date()))&&((t.title+t.note).toLowerCase().includes(query.toLowerCase())));let s=$('#sort')?.value||'created', rank={high:0,medium:1,low:2};return a.sort((a,b)=>s==='name'?a.title.localeCompare(b.title,'ja'):s==='priority'?rank[a.priority]-rank[b.priority]:s==='due'?(a.due||'9999').localeCompare(b.due||'9999'):new Date(b.created)-new Date(a.created))}
