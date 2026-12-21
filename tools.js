@@ -103,13 +103,16 @@
   let diffState = { before: '', after: '', view: 'split', result: null };
 
   data.bookmarks = Array.isArray(data.bookmarks) ? data.bookmarks.map(function (item) {
-    return {
+    const bookmark = {
       id: item.id || Date.now() + Math.random(),
       title: String(item.title || ''),
       url: String(item.url || ''),
       tags: Array.isArray(item.tags) ? item.tags : [],
       created: item.created || new Date().toISOString()
     };
+    // iPhoneのウィジェットに出す印。付けたものだけに保存し、ほかのデータの形は変えない。
+    if (item.widget === true) bookmark.widget = true;
+    return bookmark;
   }) : [];
   data.calculatorHistory = Array.isArray(data.calculatorHistory) ? data.calculatorHistory.slice(0, 10) : [];
   save();
@@ -170,6 +173,7 @@
         (item.tags.length ? '<div class="bookmark-tags">' + item.tags.map(function (tag) { return '<span>' + esc(tag) + '</span>'; }).join('') + '</div>' : '') +
         '</div><div class="bookmark-actions">' +
         '<a class="button compact-button" href="' + esc(item.url) + '" target="_blank" rel="noopener noreferrer">開く</a>' +
+        '<button class="ghost bookmark-widget" data-bookmark-widget="' + item.id + '" type="button" aria-pressed="' + (item.widget === true) + '" title="iPhoneのウィジェットに表示する">' + (item.widget === true ? '★' : '☆') + ' ウィジェット</button>' +
         '<button class="ghost" data-bookmark-copy="' + item.id + '" type="button">コピー</button>' +
         '<button class="ghost" data-bookmark-edit="' + item.id + '" type="button">編集</button>' +
         '<button class="ghost danger-text" data-bookmark-delete="' + item.id + '" type="button">削除</button>' +
@@ -300,6 +304,18 @@
   }
 
   function bindBookmarkCards() {
+    // ★を付けたブックマークだけを、iPhoneのウィジェットの下段に出す。
+    document.querySelectorAll('[data-bookmark-widget]').forEach(function (button) {
+      button.onclick = function () {
+        const item = data.bookmarks.find(function (bookmark) { return bookmark.id == button.dataset.bookmarkWidget; });
+        if (!item) return;
+        if (item.widget === true) delete item.widget;
+        else item.widget = true;
+        save();
+        drawBookmarks();
+        setToolStatus(item.widget ? '「' + item.title + '」をウィジェットに表示します。TASKS の「ウィジェットに送る」を押すと反映されます。' : '「' + item.title + '」をウィジェットから外しました。TASKS の「ウィジェットに送る」を押すと反映されます。');
+      };
+    });
     document.querySelectorAll('[data-bookmark-copy]').forEach(function (button) {
       button.onclick = async function () {
         const item = data.bookmarks.find(function (bookmark) { return bookmark.id == button.dataset.bookmarkCopy; });

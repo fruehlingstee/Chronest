@@ -339,3 +339,7 @@ body.has-toast .app{padding-bottom:120px}
   .calendar-mark{border-left-color:#3d7fc4;background:#e3effc;color:#123a63}
   .calendar-mark.task-mark{border-left-color:#c08a2e;background:#fdf1dc;color:#6b4300}
 }
+/* ウィジェットに表示するブックマークの印（★）。押されている状態を色でも分かるようにする */
+.bookmark-actions .bookmark-widget[aria-pressed="true"]{color:var(--amber)}
+/* ボタンが増えて狭い画面に入りきらないときは、文字を途中で折り返さずにボタンごと次の行へ回す */
+.bookmark-actions{flex-wrap:wrap}.bookmark-actions .button,.bookmark-actions .ghost{white-space:nowrap}

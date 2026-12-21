@@ -21,26 +21,26 @@ function widgetModule({ tasks = [], bookmarks = [] } = {}) {
 }
 
 const task = (title, extra = {}) => ({ title, done: false, priority: 'medium', due: '', ...extra });
-const bookmark = (title, url) => ({ id: url, title, url, tags: [], created: '2026-12-01T00:00:00.000Z' });
+const bookmark = (title, url, widget = true) => ({ id: url, title, url, tags: [], created: '2026-12-01T00:00:00.000Z', ...(widget ? { widget: true } : {}) });
 
-test('未完了タスクだけを、期限の近い順・期限なしは優先度順に並べて最大12件にする', () => {
+test('未完了タスクだけを、重要度の高い順・同じ重要度なら期限の近い順に並べて最大12件にする', () => {
   const { context } = widgetModule();
   const payload = context.widgetPayload([
-    task('期限なし・低', { priority: 'low' }),
-    task('完了済み', { done: true, due: '2026-12-01' }),
-    task('来週', { due: '2026-12-28' }),
-    task('期限なし・高', { priority: 'high' }),
-    task('期限切れ', { due: '2026-12-01', priority: 'low' }),
+    task('低・期限切れ', { priority: 'low', due: '2026-12-01' }),
+    task('完了済み', { done: true, priority: 'high' }),
+    task('中・来週', { due: '2026-12-28' }),
+    task('高・期限なし', { priority: 'high' }),
+    task('中・明日', { due: '2026-12-22' }),
+    task('高・年末', { priority: 'high', due: '2026-12-31' }),
     task('   '),
     ...Array.from({ length: 12 }, (_, index) => task('ほか' + index, { priority: 'low' }))
   ], [], new Date('2026-12-21T09:00:00Z'));
   assert.equal(payload.v, 1);
   assert.equal(payload.at, '2026-12-21T09:00:00.000Z');
-  assert.equal(payload.open, 16, '空のタイトルと完了済みは数えない');
+  assert.equal(payload.open, 17, '空のタイトルと完了済みは数えない');
   assert.equal(payload.items.length, 12);
-  assert.deepEqual(plain(payload.items.slice(0, 4).map(item => item.t)), ['期限切れ', '来週', '期限なし・高', '期限なし・低']);
-  assert.deepEqual(plain(payload.items[0]), { t: '期限切れ', d: '2026-12-01', p: 'l' });
-  assert.equal(payload.items[2].p, 'h');
+  assert.deepEqual(plain(payload.items.slice(0, 5).map(item => item.t)), ['高・年末', '高・期限なし', '中・明日', '中・来週', '低・期限切れ']);
+  assert.deepEqual(plain(payload.items[0]), { t: '高・年末', d: '2026-12-31', p: 'h' });
 });
 
 test('長いタイトルは絵文字を割らずに40文字で切り、不正な期限は送らない', () => {
@@ -52,22 +52,24 @@ test('長いタイトルは絵文字を割らずに40文字で切り、不正な
   assert.equal(item.d, '');
 });
 
-test('ブックマークは画面と同じ並びで最大12件、http/https の短いURLだけを送る', () => {
+test('ブックマークは★を付けたものだけを、画面と同じ並びで最大5件、http/https の短いURLだけ送る', () => {
   const { context } = widgetModule();
   const payload = context.widgetPayload([], [
     bookmark('ニュース', 'https://news.example.com/top'),
+    bookmark('★なし', 'https://plain.example.com/', false),
     bookmark('', 'http://example.org/'),
     bookmark('危ないリンク', 'javascript:alert(1)'),
     bookmark('長すぎる', 'https://example.com/' + 'a'.repeat(600)),
-    ...Array.from({ length: 12 }, (_, index) => bookmark('ほか' + index, `https://example.com/${index}`))
+    ...Array.from({ length: 6 }, (_, index) => bookmark('ほか' + index, `https://example.com/${index}`))
   ]);
-  assert.equal(payload.bn, 14, '送れないブックマークは数えない');
-  assert.equal(payload.b.length, 12);
+  assert.equal(payload.bn, 8, '★なしと送れないブックマークは数えない');
+  assert.equal(payload.b.length, 5);
   assert.deepEqual(plain(payload.b.slice(0, 3)), [
     { t: 'ニュース', u: 'https://news.example.com/top' },
     { t: '', u: 'http://example.org/' },
     { t: 'ほか0', u: 'https://example.com/0' }
   ]);
+  assert.deepEqual(plain(context.widgetPayload([], [bookmark('★なし', 'https://plain.example.com/', false)]).b), []);
 });
 
 test('「ウィジェットに送る」は Scriptable の Chronest スクリプトをタスクとブックマーク付きで開く', () => {
@@ -85,7 +87,7 @@ test('「ウィジェットに送る」は Scriptable の Chronest スクリプ�
 });
 
 // Scriptable の機能を最小限まねて、iPhone 用スクリプトをこのPCで動かす。
-async function runScriptable({ query, runsInWidget = false, family = 'large', parameter = null, saved, now = '2026-12-21T10:00:00+09:00' } = {}) {
+async function runScriptable({ query, runsInWidget = false, family = 'large', saved, now = '2026-12-21T10:00:00+09:00', brokenColor = false } = {}) {
   const files = new Map();
   const filePath = '/docs/chronest-tasks.json';
   if (saved !== undefined) files.set(filePath, typeof saved === 'string' ? saved : JSON.stringify(saved));
@@ -96,7 +98,13 @@ async function runScriptable({ query, runsInWidget = false, family = 'large', pa
     constructor(...args) { super(...(args.length ? args : [clock])); }
     static now() { return clock; }
   }
-  class Color { constructor(hex) { this.hex = hex; } static dynamic(light, dark) { return { light, dark }; } }
+  class Color {
+    constructor(hex) { this.hex = hex; }
+    static dynamic(light, dark) {
+      if (brokenColor) throw new Error('Color.dynamic is not a function');
+      return { light, dark };
+    }
+  }
   const Font = { systemFont: size => ({ size }), boldSystemFont: size => ({ size, bold: true }) };
   class Stack {
     constructor() { this.items = []; this.url = null; }
@@ -106,10 +114,14 @@ async function runScriptable({ query, runsInWidget = false, family = 'large', pa
     centerAlignContent() {}
     setPadding() {}
     texts() { return this.items.flatMap(item => item instanceof Stack ? [item.texts().join(' ')] : item.type === 'text' ? [item.text] : []); }
-    // 押すとページを開く行（url を持つ行）の文字とURL。
+    // タスクの行（● で始まる行）と、押すとページを開く行（url を持つ行）。
+    tasks() { return this.texts().filter(line => line.startsWith('● ')); }
     links() { return this.items.filter(item => item instanceof Stack && item.url).map(item => ({ text: item.texts().join(' '), url: item.url })); }
   }
-  class ListWidget extends Stack { async presentLarge() { result.presented.push(this); } }
+  class ListWidget extends Stack {
+    async presentMedium() { result.presented.push(['medium', this]); }
+    async presentLarge() { result.presented.push(['large', this]); }
+  }
   class Alert {
     constructor() { this.actions = []; }
     addAction(label) { this.actions.push(label); }
@@ -126,9 +138,9 @@ async function runScriptable({ query, runsInWidget = false, family = 'large', pa
   };
   // Scriptable の JavaScript にはブラウザの URL が無いかもしれないので、わざと渡さずに動くことを確かめる。
   const context = vm.createContext({
-    Date: ClockDate, JSON, Number, String, Boolean, Array, Color, Font, ListWidget, Alert, FileManager,
+    Date: ClockDate, JSON, Number, String, Boolean, Array, Math, Color, Font, ListWidget, Alert, FileManager,
     config: { runsInWidget, widgetFamily: family },
-    args: { queryParameters: query === undefined ? {} : { data: query }, widgetParameter: parameter },
+    args: { queryParameters: query === undefined ? {} : { data: query }, widgetParameter: null },
     Script: { setWidget(widget) { result.widget = widget; }, complete() { result.completed = true; } }
   });
   // Scriptable は最上位で await が使える。vm では使えないので async 関数で包んで実行する。
@@ -138,6 +150,7 @@ async function runScriptable({ query, runsInWidget = false, family = 'large', pa
 }
 
 const payload = (items, extra = {}) => ({ v: 1, at: '2026-12-21T01:00:00.000Z', open: items.length, items, ...extra });
+const tasks = count => Array.from({ length: count }, (_, index) => ({ t: 'タスク' + index, d: '', p: 'm' }));
 const links = count => Array.from({ length: count }, (_, index) => ({ t: 'サイト' + index, u: `https://site${index}.example.com/page` }));
 
 test('Scriptable: 届いたタスクとブックマークを iPhone 内に保存して知らせる', async () => {
@@ -145,7 +158,7 @@ test('Scriptable: 届いたタスクとブックマークを iPhone 内に保存
   const run = await runScriptable({ query: JSON.stringify(sent) });
   assert.deepEqual(JSON.parse(run.saved), sent);
   assert.equal(run.alerts[0].title, 'ウィジェットに保存しました');
-  assert.match(run.alerts[0].message, /未完了タスク 5件のうち上位 1件、ブックマーク 2件を保存しました/);
+  assert.match(run.alerts[0].message, /未完了タスク 5件のうち上位 1件、★のブックマーク 2件を保存しました/);
   assert.equal(run.completed, true);
 
   // ブックマーク対応の前の Chronest から届いたデータ（b なし）も受け付ける。
@@ -167,74 +180,83 @@ test('Scriptable: 形の違うデータは保存せず、前のデータを残�
   }
 });
 
-test('Scriptable: ウィジェットでは期限をその日の日付で判定して表示する', async () => {
+test('Scriptable: 上段にタスク、下段に★のブックマークを並べ、期限はその日の日付で判定する', async () => {
   const saved = payload([
     { t: '期限切れのタスク', d: '2026-12-20', p: 'h' },
-    { t: '今日のタスク', d: '2026-12-21', p: 'm' },
-    { t: '来年のタスク', d: '2027-01-05', p: 'l' },
+    { t: '今日のタスク', d: '2026-12-21', p: 'h' },
+    { t: '来年のタスク', d: '2027-01-05', p: 'm' },
     { t: '年内のタスク', d: '2026-12-30', p: 'm' },
-    { t: '期限なし', d: '', p: 'm' }
-  ], { open: 20 });
+    { t: '期限なし', d: '', p: 'l' }
+  ], { open: 20, b: [{ t: '', u: 'https://www.example.com/path?q=1' }, ...links(2)], bn: 3 });
   const run = await runScriptable({ runsInWidget: true, family: 'large', saved });
   const lines = run.widget.texts();
   assert.equal(lines[0], 'Chronest タスク 未完了 20件');
-  assert.ok(lines.includes('● 期限切れのタスク 期限切れ'));
-  assert.ok(lines.includes('● 今日のタスク 今日まで'));
-  assert.ok(lines.includes('● 来年のタスク 2027/1/5'));
-  assert.ok(lines.includes('● 年内のタスク 12/30'));
-  assert.ok(lines.includes('● 期限なし'));
-  assert.equal(lines.at(-1), 'ほか 15件 · 12/21 10:00 更新');
+  assert.deepEqual(run.widget.tasks(), [
+    '● 期限切れのタスク 期限切れ', '● 今日のタスク 今日まで', '● 来年のタスク 2027/1/5', '● 年内のタスク 12/30', '● 期限なし'
+  ]);
+  // タスクの行がすべて終わってから、ブックマークの行が続く。
+  const firstLink = lines.findIndex(line => line.startsWith('🔗'));
+  assert.ok(firstLink > lines.indexOf('● 期限なし'), 'ブックマークはタスクより下に出す');
+  assert.deepEqual(run.widget.links(), [
+    { text: '🔗 example.com', url: 'https://www.example.com/path?q=1' },
+    { text: '🔗 サイト0 site0.example.com', url: 'https://site0.example.com/page' },
+    { text: '🔗 サイト1 site1.example.com', url: 'https://site1.example.com/page' }
+  ]);
+  assert.equal(run.widget.url, null, '大サイズは行ごとに開く');
+  assert.equal(lines.at(-1), 'ほか 15件のタスク · 12/21 10:00 更新');
 
   // 送った翌日にウィジェットが描き直されると、「今日まで」だったタスクは期限切れになる。
   const nextDay = await runScriptable({ runsInWidget: true, saved, now: '2026-12-22T08:00:00+09:00' });
-  assert.ok(nextDay.widget.texts().includes('● 今日のタスク 期限切れ'));
+  assert.ok(nextDay.widget.tasks().includes('● 今日のタスク 期限切れ'));
 });
 
-test('Scriptable: タスクは小・中で5件、大で12件を表示し、まだ送っていないときは使い方を出す', async () => {
-  const saved = payload(Array.from({ length: 12 }, (_, index) => ({ t: 'タスク' + index, d: '', p: 'm' })));
-  const rows = run => run.widget.texts().filter(line => line.startsWith('● ')).length;
-  assert.equal(rows(await runScriptable({ runsInWidget: true, family: 'small', saved })), 5);
-  assert.equal(rows(await runScriptable({ runsInWidget: true, family: 'medium', saved })), 5);
-  assert.equal(rows(await runScriptable({ runsInWidget: true, family: 'large', saved })), 12);
-  assert.equal(rows(await runScriptable({ runsInWidget: true, family: 'accessoryRectangular', saved })), 2);
-  assert.deepEqual((await runScriptable({ runsInWidget: true, family: 'accessoryInline', saved })).widget.texts(), ['✓ 12']);
+test('Scriptable: 大きさに合わせて、タスクとブックマークの行数を分ける', async () => {
+  const full = payload(tasks(12), { open: 30, b: links(5), bn: 5 });
+  const count = async (family, data) => {
+    const run = await runScriptable({ runsInWidget: true, family, saved: data });
+    return [run.widget.tasks().length, run.widget.links().length];
+  };
+  assert.deepEqual(await count('medium', full), [3, 2], '中: タスク3件＋ブックマーク2件');
+  assert.deepEqual(await count('large', full), [7, 5], '大: タスク7件＋ブックマーク5件');
+  assert.deepEqual(await count('small', full), [4, 1], '小: タスク4件＋ブックマーク1件');
+  assert.deepEqual(await count('accessoryRectangular', full), [2, 0], 'ロック画面はタスクだけ');
+
+  // ★のブックマークが無ければ、全部の行をタスクに使う。
+  assert.deepEqual(await count('medium', payload(tasks(12), { b: [], bn: 0 })), [5, 0]);
+  assert.deepEqual(await count('large', payload(tasks(12))), [12, 0], 'ブックマーク対応前のデータでもタスクを出す');
+  // タスクが少なければ、空いた行をブックマークに回す。
+  assert.deepEqual(await count('medium', payload(tasks(1), { b: links(5), bn: 5 })), [1, 4]);
+
+  const small = await runScriptable({ runsInWidget: true, family: 'small', saved: full });
+  assert.equal(small.widget.url, 'https://site0.example.com/page', '小サイズはどこを押してもブックマークを開く');
+  assert.equal(small.widget.texts()[0], 'タスク 30件');
+  assert.equal(small.widget.links()[0].text, '🔗 サイト0', '小サイズはドメイン名を省く');
+
+  assert.deepEqual((await runScriptable({ runsInWidget: true, family: 'accessoryInline', saved: full })).widget.texts(), ['✓ 30']);
+});
+
+test('Scriptable: タスクが無いときやまだ送っていないときは、その旨を出す', async () => {
+  const none = await runScriptable({ runsInWidget: true, family: 'medium', saved: payload([], { b: links(1), bn: 1 }) });
+  assert.ok(none.widget.texts().includes('未完了のタスクはありません'));
+  assert.equal(none.widget.links().length, 1);
 
   const empty = await runScriptable({ runsInWidget: true, family: 'medium' });
-  assert.match(empty.widget.texts().join('\n'), /「ウィジェットに送る」を押すと、ここにタスク/);
+  assert.match(empty.widget.texts().join('\n'), /「ウィジェットに送る」を押すと、ここにタスクとブックマーク/);
   const broken = await runScriptable({ runsInWidget: true, saved: '{壊れた' });
   assert.match(broken.widget.texts().join('\n'), /「ウィジェットに送る」を押すと/, '壊れた保存データでも止まらない');
 });
 
-test('Scriptable: Parameter が「ブックマーク」なら、押すとページが開く行でブックマークを表示する', async () => {
-  const saved = payload([], { b: [{ t: '', u: 'https://www.example.com/path?q=1' }, ...links(14)], bn: 20 });
-  const medium = await runScriptable({ runsInWidget: true, family: 'medium', parameter: 'ブックマーク', saved });
-  assert.equal(medium.widget.texts()[0], 'Chronest ブックマーク 20件');
-  const rows = medium.widget.links();
-  assert.equal(rows.length, 5);
-  assert.deepEqual(rows[0], { text: 'example.com', url: 'https://www.example.com/path?q=1' }, 'タイトルが無いときはドメイン名を出す');
-  assert.deepEqual(rows[1], { text: 'サイト0 site0.example.com', url: 'https://site0.example.com/page' });
-  assert.equal(medium.widget.url, null, '中サイズは行ごとに開く');
-  assert.equal(medium.widget.texts().at(-1), 'ほか 15件 · 12/21 10:00 更新');
+test('Scriptable: 途中でエラーが起きたら、何も出ないままにせず内容を表示する', async () => {
+  const widget = await runScriptable({ runsInWidget: true, family: 'medium', saved: payload(tasks(1)), brokenColor: true });
+  assert.deepEqual(widget.widget.texts(), ['Chronest ウィジェットのエラー', 'Color.dynamic is not a function']);
+  assert.equal(widget.completed, true);
 
-  const large = await runScriptable({ runsInWidget: true, family: 'large', parameter: ' bookmarks ', saved });
-  assert.equal(large.widget.links().length, 12);
-
-  // 小サイズは行ごとのリンクが効かないので、どこを押しても先頭のブックマークを開く。
-  const small = await runScriptable({ runsInWidget: true, family: 'small', parameter: 'b', saved });
-  assert.equal(small.widget.url, 'https://www.example.com/path?q=1');
-  assert.deepEqual(small.widget.links()[1], { text: 'サイト0', url: 'https://site0.example.com/page' }, '小サイズはドメイン名を省く');
-
-  assert.deepEqual((await runScriptable({ runsInWidget: true, family: 'accessoryCircular', parameter: 'ブックマーク', saved })).widget.texts(), ['🔖 20']);
-
-  const none = await runScriptable({ runsInWidget: true, family: 'medium', parameter: 'ブックマーク', saved: payload([], { b: [], bn: 0 }) });
-  assert.ok(none.widget.texts().includes('ブックマークはありません'));
-  const older = await runScriptable({ runsInWidget: true, family: 'medium', parameter: 'ブックマーク', saved: payload([]) });
-  assert.match(older.widget.texts().join('\n'), /「ウィジェットに送る」を押すと、ここにブックマーク/, 'ブックマークを送る前のデータなら送り直しを案内する');
+  const inApp = await runScriptable({ saved: payload(tasks(1)), brokenColor: true });
+  assert.deepEqual(inApp.alerts, [{ title: 'エラーが起きました', message: 'Color.dynamic is not a function' }]);
 });
 
-test('Scriptable: アプリ内で直接実行すると、タスクとブックマークの見た目を続けて確認できる', async () => {
-  const run = await runScriptable({ saved: payload([{ t: 'タスク', d: '', p: 'm' }], { b: links(1), bn: 1 }) });
-  assert.equal(run.presented.length, 2);
-  assert.equal(run.presented[0].texts()[0], 'Chronest タスク 未完了 1件');
-  assert.equal(run.presented[1].texts()[0], 'Chronest ブックマーク 1件');
+test('Scriptable: アプリ内で直接実行すると、中サイズと大サイズの見た目を続けて確認できる', async () => {
+  const run = await runScriptable({ saved: payload(tasks(1), { b: links(1), bn: 1 }) });
+  assert.deepEqual(run.presented.map(([size]) => size), ['medium', 'large']);
+  assert.equal(run.presented[0][1].texts()[0], 'Chronest タスク 未完了 1件');
 });

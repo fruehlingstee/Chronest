@@ -1,11 +1,13 @@
 // iPhone のホーム画面ウィジェット（Scriptable アプリ）へタスクとブックマークを渡す。
+// ウィジェットは上段にタスク、下段にブックマーク画面で★を付けたブックマークを表示する。
 // Webアプリはウィジェットを作れず、Scriptable からブラウザ内の保存データも読めない。
 // そこで「ウィジェットに送る」を押したときだけ、データをURLに入れて Scriptable を起動し、
 // Scriptable 側でiPhone内に保存してウィジェットに表示する。データはネットには出ない。
 // 期限切れ・今日までの判定はウィジェット側で表示のたびに行う（日付が変わっても表示がずれないように）。
 
 const WIDGET_SCRIPT_NAME = 'Chronest';  // Scriptable に作るスクリプトの名前と一致させる
-const WIDGET_MAX_ITEMS = 12;            // 大サイズのウィジェットに収まる件数
+const WIDGET_MAX_ITEMS = 12;            // 大サイズのウィジェットに収まるタスクの件数
+const WIDGET_MAX_BOOKMARKS = 5;         // ウィジェットの下段に出せるブックマークの件数
 const WIDGET_TITLE_MAX = 40;            // 長いタイトルは切り詰めてURLを短く保つ
 const WIDGET_URL_MAX = 500;             // とても長いブックマークのURLは送らない（データが大きくなりすぎないように）
 
@@ -22,15 +24,16 @@ function widgetLink(value) {
   }
 }
 
-// 未完了タスクを「期限切れ・期限の近い順 → 期限なし（優先度順）」に並べ、
-// ブックマークはブックマーク画面と同じ並び（新しい順）で、送る形に絞る。
+// 未完了タスクを「重要度（優先度）の高い順 → 同じ重要度なら期限の近い順（期限なしは最後）」に並べ、
+// ブックマークは★を付けたものだけを、ブックマーク画面と同じ並び（新しい順）で送る形に絞る。
 function widgetPayload(tasks, bookmarks = [], now = new Date()) {
   const rank = { high: 0, medium: 1, low: 2 };
   const open = (Array.isArray(tasks) ? tasks : []).filter(task => task && !task.done && typeof task.title === 'string' && task.title.trim());
   const sorted = [...open].sort((a, b) =>
-    (a.due || '9999-99-99').localeCompare(b.due || '9999-99-99') ||
-    (rank[a.priority] ?? 1) - (rank[b.priority] ?? 1));
+    (rank[a.priority] ?? 1) - (rank[b.priority] ?? 1) ||
+    (a.due || '9999-99-99').localeCompare(b.due || '9999-99-99'));
   const links = (Array.isArray(bookmarks) ? bookmarks : [])
+    .filter(item => item && item.widget === true)
     .map(item => ({ title: item && typeof item.title === 'string' ? item.title : '', url: widgetLink(item && item.url) }))
     .filter(item => item.url);
   return {
@@ -42,9 +45,9 @@ function widgetPayload(tasks, bookmarks = [], now = new Date()) {
       d: /^\d{4}-\d{2}-\d{2}$/.test(task.due || '') ? task.due : '',
       p: task.priority === 'high' ? 'h' : task.priority === 'low' ? 'l' : 'm'
     })),
-    bn: links.length,           // ブックマークの総数
+    bn: links.length,           // ★を付けたブックマークの総数
     // タイトルが空のブックマークは、ウィジェット側でURLのドメイン名を代わりに出す。
-    b: links.slice(0, WIDGET_MAX_ITEMS).map(item => ({ t: widgetClip(item.title), u: item.url }))
+    b: links.slice(0, WIDGET_MAX_BOOKMARKS).map(item => ({ t: widgetClip(item.title), u: item.url }))
   };
 }
 

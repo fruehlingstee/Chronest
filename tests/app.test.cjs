@@ -98,11 +98,24 @@ test('strict backup validation rejects malformed records before changing current
     { tasks: [], events: [{ title: '無効な終了日', date: '2026-11-20', endDate: '2026-11-31' }], notes: [] },
     { tasks: [], events: [{ title: '不正な終了日型', date: '2026-11-20', endDate: 23 }], notes: [] },
     { tasks: [], events: [], notes: [], sessions: {} },
-    { tasks: [], events: [], notes: [], bookmarks: [{ url: 'javascript:alert(1)' }] }
+    { tasks: [], events: [], notes: [], bookmarks: [{ url: 'javascript:alert(1)' }] },
+    { tasks: [], events: [], notes: [], bookmarks: [{ url: 'https://example.com/', widget: 'yes' }] }
   ]) {
     assert.throws(() => app.run(`normalizeData(${JSON.stringify(incoming)}, {strict:true})`));
     assert.equal(app.run('data.tasks[0].title'), '現在のタスク');
   }
+});
+
+test('bookmarks keep the widget star only when it is set', () => {
+  const app = createApp();
+  const result = JSON.parse(app.run(`JSON.stringify(normalizeData({tasks:[],events:[],notes:[],bookmarks:[
+    {id:1,title:'★あり',url:'https://example.com/a',widget:true},
+    {id:2,title:'★なし',url:'https://example.com/b',widget:false},
+    {id:3,title:'項目なし',url:'https://example.com/c'}
+  ]},{strict:true}))`));
+  assert.equal(result.bookmarks[0].widget, true);
+  assert.equal('widget' in result.bookmarks[1], false, '★なしは項目を残さず、これまでと同じ形にする');
+  assert.equal('widget' in result.bookmarks[2], false);
 });
 
 test('date validation handles leap days and supported year boundaries', () => {
