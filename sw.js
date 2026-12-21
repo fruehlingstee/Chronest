@@ -7,7 +7,7 @@
 const CACHE_NAME = 'chronest-shell-v1';
 const OWN_CACHE_PREFIXES = ['chronest-', 'dayflow-'];
 const APP_FILES = [
-  './', './index.html', './styles.css', './schedule.js', './app.js', './enhancements.js', './tools.js', './insights.js', './pages.js', './install.js',
+  './', './index.html', './styles.css', './schedule.js', './app.js', './enhancements.js', './widget.js', './tools.js', './insights.js', './pages.js', './install.js',
   './vendor/qrcode.js', './manifest.webmanifest',
   './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'
 ];

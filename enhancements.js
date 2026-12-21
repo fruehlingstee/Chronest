@@ -210,6 +210,13 @@
         <p class="tool-hint">通知を許可すると、タスクの「通知日時」にお知らせします。バックアップはこの端末のデータ（タスク・予定・メモ・ブックマークなど）をファイルに保存し、「復元」で読み込むと今のデータと置き換わります。</p>
         <p class="tool-hint backup-last">${esc(lastBackupText())}</p>
       </section>
+      <section class="panel task-extras" aria-labelledby="taskWidgetTitle">
+        <h3 id="taskWidgetTitle">iPhoneのウィジェット</h3>
+        <div class="toolbar compact">
+          <button class="button dim" id="sendWidget">ウィジェットに送る</button>
+        </div>
+        <p class="tool-hint">未完了タスクの上位8件（タイトル・期限・優先度）を、この端末の Scriptable アプリに渡してホーム画面のウィジェットに表示します。ネットには送りません。タスクを変えたら、もう一度押してください。初めて使うときの準備は README の「iPhoneのウィジェット」を見てください。</p>
+      </section>
     </main>`;
   };
 
@@ -866,6 +873,8 @@
       };
       document.querySelector('#enableNotifications').onclick = enableNotifications;
       document.querySelector('#exportData').onclick = exportData;
+      // widget.js が読み込めなかったときもボタンで止まらないよう、有無を確かめてから呼ぶ。
+      document.querySelector('#sendWidget').onclick = () => globalThis.chronestWidget?.send();
       document.querySelector('#importData').onchange = event => {
         if (event.target.files[0]) importData(event.target.files[0]);
         event.target.value = '';

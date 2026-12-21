@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
 
 async function main() {
   const root = path.resolve(__dirname, '..');
-  const files = new Set(['index.html', 'app.js', 'enhancements.js', 'tools.js', 'install.js', 'styles.css', 'vendor/qrcode.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png']);
+  const files = new Set(['index.html', 'app.js', 'enhancements.js', 'widget.js', 'tools.js', 'install.js', 'styles.css', 'vendor/qrcode.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png']);
   const server = http.createServer((request, response) => {
     const file = new URL(request.url, 'http://localhost').pathname.slice(1) || 'index.html';
     if (!files.has(file)) { response.writeHead(404).end(); return; }
