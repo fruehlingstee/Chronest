@@ -482,7 +482,10 @@ function modal(html) {
     if(event.shiftKey&&(document.activeElement===first||document.activeElement===dialog)){event.preventDefault();last.focus();}
     else if(!event.shiftKey&&(document.activeElement===last||document.activeElement===dialog)){event.preventDefault();first.focus();}
   };
-  (focusable()[0]||dialog).focus();
+  // 入力欄に最初からフォーカスすると、スマホではキーボードが勝手に開いてしまう。
+  // 最初の部品が入力欄のときは小窓そのものにフォーカスし（Tabキーで入力欄へ進める）、ボタンのときはボタンに合わせる。
+  const first=focusable()[0];
+  (first&&first.tagName==='BUTTON'?first:dialog).focus();
 }
 function closeModal() {
   const root=$('#modal-root');root.innerHTML='';root.onkeydown=null;
