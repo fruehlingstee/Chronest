@@ -93,3 +93,21 @@ test('強さの目安は、最低文字数と重複なしの条件を反映す�
   assert.equal(lib.passwordStrength(20)[1], '弱い');
   assert.equal(lib.passwordStrength(120)[1], 'とても強い');
 });
+
+test('password.js が無い古い画面でも tools.js は読み込め、パスワード生成だけが再読み込みを案内する', () => {
+  const page = vm.createContext({
+    TextEncoder, URL, data: {}, page: 'home', save() {}, render() {}, bind() {}, esc: String,
+    document: { querySelector: () => null, querySelectorAll: () => [] }
+  });
+  page.window = page;
+  // 本番コードへテスト専用の公開口を追加せず、VM内だけで表示するツールを切り替える。
+  const source = fs.readFileSync(path.join(__dirname, '..', 'tools.js'), 'utf8').replace(/\}\)\(\);\s*$/, 'globalThis.openTool=name=>{activeTool=name;return toolbox();};})();');
+  vm.runInContext(source, page, { filename: 'tools.js' });
+  for (const [tool, id] of [['bookmarks', 'bookmarkForm'], ['calculator', 'calculatorForm'], ['qr', 'qrCanvas'], ['diff', 'diffResult']]) {
+    assert.ok(page.openTool(tool).includes('id="' + id + '"'), tool);
+  }
+  assert.match(page.openTool('password'), /読み込めませんでした.*id="reloadForPassword"/);
+  // password.js がそろえば、通常の画面を表示する。
+  vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'password.js'), 'utf8'), page);
+  assert.match(page.openTool('password'), /id="passwordForm"/);
+});
