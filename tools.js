@@ -101,13 +101,16 @@
   let qrComposing = false;
   const qrEncoder = new TextEncoder();
   const qrCapacity = { L: 2953, M: 2331, Q: 1663, H: 1273 };
+  // password.js の値は、読み込み時ではなくパスワード生成を開いたときに初めて使う。
+  // 公開直後は、password.js を読み込まない古い index.html と新しい tools.js が組み合わさることがある。
+  // 読み込み時に使うとそこでエラーになり、ほかのツールまで開けなくなるため。
   const passwordPresets = {
     standard: { label: '標準', options: {} },
-    strong: { label: '強力（24文字）', options: { length: 24, symbols: PASSWORD_SYMBOLS } },
+    strong: { label: '強力（24文字）', get options() { return { length: 24, symbols: PASSWORD_SYMBOLS }; } },
     alnum: { label: '英数字だけ', options: { symbol: false } },
     pin: { label: '数字PIN', options: { length: 6, upper: false, lower: false, symbol: false, noAmbiguous: false } }
   };
-  let passwordState = Object.assign({}, PASSWORD_DEFAULTS);
+  let passwordState = null;
   let passwordResults = [];
   let diffState = { before: '', after: '', view: 'split', result: null };
 
@@ -818,6 +821,11 @@
 
   // 生成したパスワードは画面に出すだけで、data（Local Storage）には保存しない。
   function passwordMarkup() {
+    if (typeof passwordCreate !== 'function') {
+      return '<div class="empty tool-empty"><p>パスワード生成を読み込めませんでした。ページを再読み込みしてください。</p>' +
+        '<button class="button" id="reloadForPassword" type="button">再読み込み</button></div>';
+    }
+    if (!passwordState) passwordState = Object.assign({}, PASSWORD_DEFAULTS);
     const state = passwordState;
     const options = function (items, selected) {
       return items.map(function (item) { return '<option value="' + esc(item[0]) + '"' + (item[0] === selected ? ' selected' : '') + '>' + item[1] + '</option>'; }).join('');
@@ -892,6 +900,10 @@
 
   function bindPassword() {
     const get = function (selector) { return document.querySelector(selector); };
+    if (!get('#passwordForm')) {
+      get('#reloadForPassword').onclick = function () { location.reload(); };
+      return;
+    }
     const range = get('#passwordLengthRange');
     // 入力途中の空欄や範囲外の数は作り直さずに待ち、確定したとき（change）に範囲内へ直す。
     function bindNumber(input, key, min, max, after) {

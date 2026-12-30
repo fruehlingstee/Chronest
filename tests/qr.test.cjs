@@ -36,7 +36,6 @@ function createQrTool() {
   context.window = context;
   const root = path.join(__dirname, '..');
   vm.runInContext(fs.readFileSync(path.join(root, 'vendor', 'qrcode.js'), 'utf8'), context);
-  vm.runInContext(fs.readFileSync(path.join(root, 'password.js'), 'utf8'), context);
   // 本番コードへテスト専用の公開口を追加せず、VM内だけで操作する。
   const source = fs.readFileSync(path.join(root, 'tools.js'), 'utf8').replace(/\}\)\(\);\s*$/, `globalThis.qrTest={drawQr,bindQr,setState(value){Object.assign(qrState,value);},state(){return qrState;}};})();`);
   vm.runInContext(source, context, { filename: 'tools.js' });
