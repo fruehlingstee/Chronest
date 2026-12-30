@@ -19,6 +19,7 @@
 - ブックマーク管理（★を付けたものを iPhone のウィジェットに表示）
 - 電卓と単位変換
 - QRコード生成（日本語・絵文字・空白・改行、画像保存、誤り訂正・配色・サイズ設定）
+- パスワード生成（長さ・個数、文字の種類と最低文字数、使う記号、除外する文字、重複・連続・連番の禁止、先頭と末尾の文字、区切りを指定。強さの目安を表示し、生成結果は保存しない）
 - 文章の差分比較
 - スマートフォンのホーム画面への追加・インストール案内
 - 画面の切り替えをURLに記録（`#tasks` などで開ける。再読み込みしても同じ画面のまま、ブラウザの「戻る」「進む」で画面を行き来できる）
@@ -97,10 +98,12 @@ Webアプリはホーム画面ウィジェットを作れないため、無料�
 Node.js標準機能だけで回帰テストを実行できます。
 
 ```sh
-node --test tests/app.test.cjs tests/calendar.test.cjs tests/schedule.test.cjs tests/sw.test.cjs tests/insights.test.cjs tests/pages.test.cjs tests/qr.test.cjs tests/tasks.test.cjs tests/install.test.cjs
+node --test tests/app.test.cjs tests/calendar.test.cjs tests/schedule.test.cjs tests/sw.test.cjs tests/insights.test.cjs tests/pages.test.cjs tests/password.test.cjs tests/qr.test.cjs tests/tasks.test.cjs tests/install.test.cjs
 ```
 
 予定の日付計算（繰り返し・通知の時刻）は `schedule.js` にまとめ、`tests/schedule.test.cjs` で確認します。`tests/sw.test.cjs` は、オフライン用に保存するファイル一覧に画面が読み込むファイルの漏れが無いことも検証します。アプリにファイルを追加したときは `sw.js` の `APP_FILES` にも追加してください。
+
+パスワードの生成処理は `password.js` にまとめ、`tests/password.test.cjs` で確認します。
 
 QRのテストでは、実際に描画されたQRのデータを独立に読み戻し、元の日本語・絵文字・空白・改行と一致することを確認します。
 
