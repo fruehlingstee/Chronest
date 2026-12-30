@@ -12,7 +12,7 @@
 [hidden]{display:none!important}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .tools-page{--tool-surface:#0e1013}.privacy-badge,.local-note{border:1px solid #33533f;background:#15231a;color:var(--green);border-radius:999px;padding:7px 11px;font:10px 'IBM Plex Mono'}
-.tool-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:14px}.tool-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--muted);font:500 12px 'IBM Plex Mono';cursor:pointer}.tool-tabs button span{font-size:18px;color:var(--green)}.tool-tabs button:hover{border-color:#59616c;color:var(--text)}.tool-tabs button.active{border-color:var(--green);background:#17221b;color:var(--text)}
+.tool-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin-bottom:14px}.tool-tabs button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--muted);font:500 12px 'IBM Plex Mono';cursor:pointer}.tool-tabs button span{font-size:18px;color:var(--green)}.tool-tabs button:hover{border-color:#59616c;color:var(--text)}.tool-tabs button.active{border-color:var(--green);background:#17221b;color:var(--text)}
 .tool-pane{border:1px solid var(--line);border-radius:7px;background:#101215;padding:24px;min-height:520px}.tool-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:22px}.tool-heading h2{font-size:clamp(22px,3vw,32px);letter-spacing:-1px;margin:4px 0 0}.tool-eyebrow,.section-label{font:10px 'IBM Plex Mono';letter-spacing:1.3px;color:var(--green)}.tool-count{font:12px 'IBM Plex Mono';color:var(--muted);padding-top:8px}
 .tool-status{height:0;opacity:0;overflow:hidden;transition:opacity .2s,height .2s}.tool-status.visible{height:auto;opacity:1;margin:-2px 0 12px;padding:10px 13px;border:1px solid #33533f;border-radius:4px;background:#15231a;color:var(--green);font:12px 'IBM Plex Mono'}.tool-status.visible.error{border-color:#693b3b;background:#281819;color:var(--red)}
 .field{display:flex;flex-direction:column;gap:6px;min-width:0}.field label{font:12px 'IBM Plex Mono',monospace;letter-spacing:.2px;color:var(--text)}.field .input,.field .select,.field textarea{width:100%}.field-wide{grid-column:span 2}.field-meta{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font:10px 'IBM Plex Mono'}.tool-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tool-actions .input{max-width:420px}.bottomless{margin-bottom:0}.tool-hint{color:var(--muted);font:12px/1.65 'DM Sans',system-ui,sans-serif}.danger-text{color:var(--red)!important}
@@ -343,3 +343,33 @@ body.has-toast .app{padding-bottom:120px}
 .bookmark-actions .bookmark-widget[aria-pressed="true"]{color:var(--amber)}
 /* ボタンが増えて狭い画面に入りきらないときは、文字を途中で折り返さずにボタンごと次の行へ回す */
 .bookmark-actions{flex-wrap:wrap}.bookmark-actions .button,.bookmark-actions .ghost{white-space:nowrap}
+
+/* パスワード生成。左で条件を選び、右に結果を並べる。狭い画面では、条件欄が長くても結果がすぐ見えるよう結果を上に出す。 */
+.password-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:start}
+.password-controls{display:flex;flex-direction:column;gap:16px;min-width:0}
+.password-label,.password-set legend{font:12px 'IBM Plex Mono',monospace;color:var(--text)}
+.password-presets{display:flex;flex-wrap:wrap;gap:6px}.password-presets .ghost{border-color:var(--line)}
+.password-pair{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:10px;align-items:end}.password-pair.even{grid-template-columns:repeat(2,minmax(0,1fr))}
+.password-length{display:flex;align-items:center;gap:10px}.password-length input[type=range]{flex:1;min-width:0;min-height:44px;accent-color:var(--green)}
+.password-controls .input{min-width:0}.password-length .input{flex:none;width:76px}
+.password-set{display:flex;flex-direction:column;gap:8px;min-width:0;margin:0;padding:12px 14px 14px;border:1px solid var(--line);border-radius:6px}.password-set legend{padding:0 6px}
+.password-set .tool-hint{margin:0}
+.password-type{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.password-check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;cursor:pointer}
+.password-check input{flex:none;width:22px;height:22px;margin:0;accent-color:var(--green)}
+.password-min{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;white-space:nowrap}.password-min .input{width:70px}
+.password-controls :disabled{opacity:.5}
+.password-code,.password-list code{font-family:'IBM Plex Mono',Consolas,monospace}
+.password-output{min-width:0}
+.password-strength{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:14px;--strength:var(--green)}
+.password-strength span{color:var(--muted);font-size:12px}
+.password-strength i{flex:0 0 100%;height:6px;border-radius:3px;background:var(--panel2);overflow:hidden}.password-strength b{display:block;height:100%;background:var(--strength)}
+.password-strength strong{color:var(--strength)}
+.password-strength.weak{--strength:var(--red)}.password-strength.fair{--strength:var(--amber)}.password-strength.error{color:var(--red)}
+.password-list{list-style:none;margin:14px 0 0;padding:0}
+.password-list li{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding:6px 0}
+.password-list code{flex:1;min-width:0;font-size:15px;line-height:1.5;overflow-wrap:anywhere;white-space:pre-wrap}
+.password-list .ghost{flex:none;border-color:var(--line)}
+@media(max-width:900px){.password-layout{grid-template-columns:minmax(0,1fr)}.password-output{order:-1}}
+@media(max-width:720px){.tool-tabs button:last-child:nth-child(odd){grid-column:1/-1}}
+@media(max-width:420px){.password-pair{grid-template-columns:minmax(0,1fr)}}

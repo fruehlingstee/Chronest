@@ -4,6 +4,7 @@
     ['bookmarks', '⌑', 'ブックマーク'],
     ['calculator', '±', '計算・単位変換'],
     ['qr', '▦', 'QRコード生成'],
+    ['password', '✱', 'パスワード生成'],
     ['diff', '≠', '差分比較']
   ];
   const unitGroups = {
@@ -100,6 +101,14 @@
   let qrComposing = false;
   const qrEncoder = new TextEncoder();
   const qrCapacity = { L: 2953, M: 2331, Q: 1663, H: 1273 };
+  const passwordPresets = {
+    standard: { label: '標準', options: {} },
+    strong: { label: '強力（24文字）', options: { length: 24, symbols: PASSWORD_SYMBOLS } },
+    alnum: { label: '英数字だけ', options: { symbol: false } },
+    pin: { label: '数字PIN', options: { length: 6, upper: false, lower: false, symbol: false, noAmbiguous: false } }
+  };
+  let passwordState = Object.assign({}, PASSWORD_DEFAULTS);
+  let passwordResults = [];
   let diffState = { before: '', after: '', view: 'split', result: null };
 
   data.bookmarks = Array.isArray(data.bookmarks) ? data.bookmarks.map(function (item) {
@@ -135,6 +144,7 @@
     if (activeTool === 'bookmarks') return bookmarksMarkup();
     if (activeTool === 'calculator') return calculatorMarkup();
     if (activeTool === 'qr') return qrMarkup();
+    if (activeTool === 'password') return passwordMarkup();
     return diffMarkup();
   }
 
@@ -806,6 +816,149 @@
     drawQr();
   }
 
+  // 生成したパスワードは画面に出すだけで、data（Local Storage）には保存しない。
+  function passwordMarkup() {
+    const state = passwordState;
+    const options = function (items, selected) {
+      return items.map(function (item) { return '<option value="' + esc(item[0]) + '"' + (item[0] === selected ? ' selected' : '') + '>' + item[1] + '</option>'; }).join('');
+    };
+    const edges = [['any', '指定なし'], ['letter', '英字だけ'], ['alnum', '英数字だけ']];
+    return '<div class="tool-heading"><div><span class="tool-eyebrow">PASSWORD GENERATOR</span></div>' +
+      '<span class="local-note">保存も送信もしません</span></div>' +
+      '<div class="password-layout"><form class="panel password-controls" id="passwordForm" autocomplete="off">' +
+      '<div class="field"><span class="password-label">かんたん設定</span><div class="password-presets">' +
+      Object.keys(passwordPresets).map(function (key) { return '<button class="ghost" type="button" data-password-preset="' + key + '">' + passwordPresets[key].label + '</button>'; }).join('') + '</div></div>' +
+      '<div class="password-pair"><div class="field"><label for="passwordLength">長さ（' + PASSWORD_LIMITS.minLength + '〜' + PASSWORD_LIMITS.maxLength + '文字）</label><div class="password-length">' +
+      '<input type="range" id="passwordLengthRange" min="' + PASSWORD_LIMITS.minLength + '" max="' + PASSWORD_LIMITS.maxLength + '" value="' + state.length + '" aria-label="長さのスライダー">' +
+      '<input class="input" type="number" id="passwordLength" min="' + PASSWORD_LIMITS.minLength + '" max="' + PASSWORD_LIMITS.maxLength + '" value="' + state.length + '"></div></div>' +
+      '<div class="field"><label for="passwordCount">作る個数（1〜' + PASSWORD_LIMITS.maxCount + '）</label><input class="input" type="number" id="passwordCount" min="1" max="' + PASSWORD_LIMITS.maxCount + '" value="' + state.count + '"></div></div>' +
+      '<fieldset class="password-set"><legend>使う文字と最低文字数</legend>' +
+      PASSWORD_TYPES.map(function (item) {
+        const type = item[0];
+        return '<div class="password-type"><label class="password-check"><input type="checkbox" data-password-option="' + type + '"' + (state[type] ? ' checked' : '') + '>' + item[1] + '</label>' +
+          '<label class="password-min">最低<input class="input" type="number" min="0" max="' + PASSWORD_LIMITS.maxLength + '" data-password-min="' + type + 'Min" value="' + state[type + 'Min'] + '" aria-label="' + item[1] + 'の最低文字数"' + (state[type] ? '' : ' disabled') + '>文字</label></div>';
+      }).join('') +
+      '<div class="field"><label for="passwordSymbols">使う記号</label><input class="input password-code" id="passwordSymbols" maxlength="100" spellcheck="false" autocapitalize="off" value="' + esc(state.symbols) + '"' + (state.symbol ? '' : ' disabled') + '>' +
+      '<div class="field-meta"><span>半角記号だけを使います</span><button class="ghost" id="passwordAllSymbols" type="button">すべての記号</button></div></div></fieldset>' +
+      '<fieldset class="password-set"><legend>除外と並び方</legend>' +
+      [['noAmbiguous', '見間違えやすい文字を除く（I l 1 | O 0 o）'], ['noDuplicate', '同じ文字を2回以上使わない'], ['noRepeat', '同じ文字を続けない（aa など）'], ['noSequence', '連番を避ける（abc・321 など）']].map(function (item) {
+        return '<label class="password-check"><input type="checkbox" data-password-option="' + item[0] + '"' + (state[item[0]] ? ' checked' : '') + '>' + item[1] + '</label>';
+      }).join('') +
+      '<div class="field"><label for="passwordExclude">除外する文字</label><input class="input password-code" id="passwordExclude" maxlength="100" spellcheck="false" autocapitalize="off" value="' + esc(state.exclude) + '" placeholder="例：5S2Z"></div>' +
+      '<div class="password-pair even"><div class="field"><label for="passwordStart">先頭の文字</label><select class="select" id="passwordStart">' + options(edges, state.start) + '</select></div>' +
+      '<div class="field"><label for="passwordEnd">末尾の文字</label><select class="select" id="passwordEnd">' + options(edges, state.end) + '</select></div>' +
+      '<div class="field"><label for="passwordGroup">区切り</label><select class="select" id="passwordGroup">' + options([0, 3, 4, 5, 6, 8].map(function (size) { return [size, size ? size + '文字ごと' : 'なし']; }), state.group) + '</select></div>' +
+      '<div class="field"><label for="passwordSeparator">区切り文字</label><select class="select" id="passwordSeparator"' + (state.group ? '' : ' disabled') + '>' + options([['-', '-（ハイフン）'], ['_', '_（下線）'], ['.', '.（ピリオド）'], [' ', '空白']], state.separator) + '</select></div></div>' +
+      '<p class="tool-hint">区切り文字は長さに含めません。</p></fieldset></form>' +
+      '<section class="panel password-output" aria-label="生成結果"><div class="password-strength" id="passwordStrength" role="status" aria-live="polite"></div>' +
+      '<div class="tool-actions"><button class="button" id="generatePassword" type="button">作り直す</button><button class="button dim" id="copyAllPasswords" type="button">すべてコピー</button></div>' +
+      '<ul class="password-list" id="passwordList"></ul></section></div>';
+  }
+
+  function drawPasswords() {
+    const list = document.querySelector('#passwordList');
+    if (!list) return;
+    const strength = document.querySelector('#passwordStrength');
+    passwordResults = [];
+    try {
+      for (let i = 0; i < passwordState.count; i++) passwordResults.push(passwordCreate(passwordState));
+      const bits = passwordEntropy(passwordState);
+      const level = passwordStrength(bits);
+      strength.className = 'password-strength ' + level[0];
+      strength.innerHTML = '<strong>強さの目安：' + level[1] + '</strong><span>約' + Math.floor(bits) + 'ビット</span><i aria-hidden="true"><b style="width:' + Math.min(100, bits / 1.28) + '%"></b></i>';
+    } catch (error) {
+      // 条件に合わない古い結果をコピーできないよう、一覧も空にする。
+      passwordResults = [];
+      strength.className = 'password-strength error';
+      strength.textContent = error.message;
+    }
+    document.querySelector('#copyAllPasswords').disabled = !passwordResults.length;
+    list.innerHTML = passwordResults.map(function (value, index) {
+      return '<li><code>' + esc(value) + '</code><button class="ghost" type="button" data-password-copy="' + index + '" aria-label="' + (index + 1) + '個目をコピー">コピー</button></li>';
+    }).join('');
+    list.querySelectorAll('[data-password-copy]').forEach(function (button) {
+      button.onclick = function () { copyPasswords(passwordResults[Number(button.dataset.passwordCopy)], 'パスワードをコピーしました。'); };
+    });
+  }
+
+  async function copyPasswords(value, message) {
+    try {
+      await copyText(value);
+      setToolStatus(message);
+    } catch (_) {
+      setToolStatus('コピーできませんでした。', 'error');
+    }
+  }
+
+  function bindPassword() {
+    const get = function (selector) { return document.querySelector(selector); };
+    const range = get('#passwordLengthRange');
+    // 入力途中の空欄や範囲外の数は作り直さずに待ち、確定したとき（change）に範囲内へ直す。
+    function bindNumber(input, key, min, max, after) {
+      const apply = function (value) {
+        passwordState[key] = value;
+        if (after) after(value);
+        drawPasswords();
+      };
+      input.oninput = function () {
+        const value = Number(input.value);
+        if (input.value !== '' && Number.isInteger(value) && value >= min && value <= max) apply(value);
+      };
+      input.onchange = function () {
+        const value = input.value === '' ? passwordState[key] : Math.min(max, Math.max(min, Math.round(Number(input.value))));
+        input.value = value;
+        if (value !== passwordState[key]) apply(value);
+      };
+    }
+    get('#passwordForm').onsubmit = function (event) { event.preventDefault(); drawPasswords(); };
+    bindNumber(get('#passwordLength'), 'length', PASSWORD_LIMITS.minLength, PASSWORD_LIMITS.maxLength, function (value) { range.value = value; });
+    range.oninput = function () {
+      passwordState.length = Number(range.value);
+      get('#passwordLength').value = range.value;
+      drawPasswords();
+    };
+    bindNumber(get('#passwordCount'), 'count', 1, PASSWORD_LIMITS.maxCount);
+    document.querySelectorAll('[data-password-min]').forEach(function (input) {
+      bindNumber(input, input.dataset.passwordMin, 0, PASSWORD_LIMITS.maxLength);
+    });
+    document.querySelectorAll('[data-password-option]').forEach(function (input) {
+      input.onchange = function () {
+        const key = input.dataset.passwordOption;
+        passwordState[key] = input.checked;
+        const minimum = get('[data-password-min="' + key + 'Min"]');
+        if (minimum) minimum.disabled = !input.checked;
+        if (key === 'symbol') get('#passwordSymbols').disabled = !input.checked;
+        drawPasswords();
+      };
+    });
+    [['#passwordSymbols', 'symbols'], ['#passwordExclude', 'exclude']].forEach(function (item) {
+      get(item[0]).oninput = function (event) { passwordState[item[1]] = event.target.value; drawPasswords(); };
+    });
+    [['#passwordStart', 'start'], ['#passwordEnd', 'end'], ['#passwordSeparator', 'separator']].forEach(function (item) {
+      get(item[0]).onchange = function (event) { passwordState[item[1]] = event.target.value; drawPasswords(); };
+    });
+    get('#passwordGroup').onchange = function (event) {
+      passwordState.group = Number(event.target.value);
+      get('#passwordSeparator').disabled = !passwordState.group;
+      drawPasswords();
+    };
+    get('#passwordAllSymbols').onclick = function () {
+      passwordState.symbols = PASSWORD_SYMBOLS;
+      passwordState.symbol = true;
+      render();
+    };
+    document.querySelectorAll('[data-password-preset]').forEach(function (button) {
+      button.onclick = function () {
+        // 前の設定が残って結果が変わらないよう、個数以外は初期値に戻してから当てはめる。
+        passwordState = Object.assign({}, PASSWORD_DEFAULTS, { count: passwordState.count }, passwordPresets[button.dataset.passwordPreset].options);
+        render();
+      };
+    });
+    get('#generatePassword').onclick = drawPasswords;
+    get('#copyAllPasswords').onclick = function () { copyPasswords(passwordResults.join('\n'), passwordResults.length + '個のパスワードをコピーしました。'); };
+    drawPasswords();
+  }
+
   function diffMarkup() {
     return '<div class="tool-heading"><div><span class="tool-eyebrow">DIFF CHECKER</span></div></div>' +
       '<div class="diff-inputs"><div class="field"><label for="diffBefore">変更前</label><textarea id="diffBefore" rows="12" spellcheck="false" placeholder="変更前の文章">' + esc(diffState.before) + '</textarea></div>' +
@@ -1041,6 +1194,7 @@
     if (activeTool === 'bookmarks') bindBookmarks();
     if (activeTool === 'calculator') bindCalculator();
     if (activeTool === 'qr') bindQr();
+    if (activeTool === 'password') bindPassword();
     if (activeTool === 'diff') bindDiff();
   };
 
